@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { ScrollView, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,12 +13,13 @@ export default function Settings() {
   const { theme, t, lang, rtl, set, themeId, arabicSize, showMeaning, showTranslit, showLatin, speed } = useApp();
   const [installed, setInstalled] = useState(installedSurahs());
   const [msg, setMsg] = useState('');
+  useFocusEffect(useCallback(() => { setInstalled(installedSurahs()); }, []));
   const pick = async () => {
     try {
       const r = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true, type: '*/*' });
       if (r.canceled) return;
       const n = importPicked(r.assets.map(a => ({ uri: a.uri, name: a.name })));
-      setInstalled(installedSurahs()); setMsg(`${n} ✓`);
+      setInstalled(installedSurahs()); setMsg(`${n} ✓`); setTimeout(() => setInstalled(installedSurahs()), 800);
     } catch (e) { setMsg(String(e)); }
   };
   const row = { flexDirection: (rtl ? 'row-reverse' : 'row') as 'row' | 'row-reverse', alignItems: 'center' as const, justifyContent: 'space-between' as const };
