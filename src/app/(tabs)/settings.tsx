@@ -9,7 +9,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { installedSurahs, importPicked } from '../../lib/audio';
 
 export default function Settings() {
-  const { theme, t, lang, rtl, set, themeId, arabicSize, showMeaning, showTranslit, speed } = useApp();
+  const { theme, t, lang, rtl, set, themeId, arabicSize, showMeaning, showTranslit, showLatin, speed } = useApp();
   const [installed, setInstalled] = useState(installedSurahs());
   const [msg, setMsg] = useState('');
   const pick = async () => {
@@ -55,6 +55,7 @@ export default function Settings() {
         <Card style={{ padding: 16 }}><T style={{ fontFamily: ARABIC_FONT, fontSize: arabicSize, lineHeight: arabicSize * 1.8, textAlign: 'center' }}>بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</T></Card>
         {toggle(t.showMeaning, showMeaning, () => set({ showMeaning: !showMeaning }))}
         {toggle(t.showTranslit, showTranslit, () => set({ showTranslit: !showTranslit }))}
+        {toggle(t.showLatin, showLatin, () => set({ showLatin: !showLatin }))}
         {head(t.speed)}
         <View style={{ flexDirection: 'row', gap: 8 }}>{[0.75, 1, 1.25].map(s => chip(`${s}×`, speed === s, () => set({ speed: s })))}</View>
         {head(t.audioPack)}

@@ -17,7 +17,7 @@ export default function Reader() {
   const params = useLocalSearchParams<{ n: string; a?: string; play?: string }>();
   const n = Math.min(114, Math.max(1, Number(params.n) || 1));
   const surah = QURAN[n - 1];
-  const { theme, t, lang, rtl, arabicSize, showMeaning, showTranslit, speed, repeat, set, toggleBookmark, isBookmarked } = useApp();
+  const { theme, t, lang, rtl, arabicSize, showMeaning, showTranslit, showLatin, speed, repeat, set, toggleBookmark, isBookmarked } = useApp();
 
   const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
@@ -107,6 +107,7 @@ export default function Reader() {
           </View>
           <T style={{ fontFamily: ARABIC_FONT, fontSize: arabicSize, lineHeight: arabicSize * 1.9, textAlign: 'right', writingDirection: 'rtl', color: theme.accent }}>{item.ar}</T>
           {showTranslit && item.tr ? (<><View style={{ height: 1, backgroundColor: theme.border }} /><T style={{ color: theme.sub, fontSize: 12 }}>{t.translit}</T><T style={{ color: theme.accent, fontSize: 15 }}>{item.tr}</T></>) : null}
+          {showLatin && item.lt ? (<><View style={{ height: 1, backgroundColor: theme.border }} /><T style={{ color: theme.sub, fontSize: 12 }}>{t.latin}</T><T style={{ color: theme.text, fontSize: 15 }}>{item.lt}</T></>) : null}
           {showMeaning ? (<><View style={{ height: 1, backgroundColor: theme.border }} /><T style={{ color: theme.sub, fontSize: 12 }}>{t.meaning}</T><T style={{ fontSize: 16, lineHeight: 24 }}>{item.az}</T></>) : null}
         </Card>
       </Pressable>

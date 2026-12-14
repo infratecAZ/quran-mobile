@@ -4,8 +4,8 @@ import { THEMES, Theme } from './themes';
 import { Lang, Strings, strings } from './i18n';
 
 export type Repeat = 'off' | 'ayah' | 'surah';
-type Persist = { lang: Lang; themeId: string; arabicSize: number; showMeaning: boolean; showTranslit: boolean; speed: number; repeat: Repeat; bookmarks: string[]; last: { s: number; a: number } };
-const DEFAULTS: Persist = { lang: 'az', themeId: 'emerald', arabicSize: 34, showMeaning: true, showTranslit: true, speed: 1, repeat: 'off', bookmarks: [], last: { s: 1, a: 1 } };
+type Persist = { lang: Lang; themeId: string; arabicSize: number; showMeaning: boolean; showTranslit: boolean; showLatin: boolean; speed: number; repeat: Repeat; bookmarks: string[]; last: { s: number; a: number } };
+const DEFAULTS: Persist = { lang: 'az', themeId: 'emerald', arabicSize: 34, showMeaning: true, showTranslit: true, showLatin: false, speed: 1, repeat: 'off', bookmarks: [], last: { s: 1, a: 1 } };
 const KEY = 'quran-mobile-v1';
 
 type Ctx = Persist & { ready: boolean; theme: Theme; t: Strings; rtl: boolean; set: (p: Partial<Persist>) => void; toggleBookmark: (s: number, a: number) => void; isBookmarked: (s: number, a: number) => boolean };
