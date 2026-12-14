@@ -18,7 +18,8 @@
       "blockedPermissions": [
         "android.permission.INTERNET",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
