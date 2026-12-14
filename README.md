@@ -4,7 +4,7 @@ Private, offline Android app (Arabic text + Husary recitation, Azerbaijani meani
 ## Data
 - `node scripts/fetch-data.mjs` downloads Tanzil text/translation and everyayah audio (run on a normal internet connection).
 - `python3 scripts/build-data.py data/raw data/quran.json` builds the JSON (copy to `src/data/quran.json`).
-- Audio goes to the phone at `<app documents>/audio/SSSAAA.mp3`.
+- Audio: GitHub Actions workflow "Pack audio" builds one mp3 per surah + `timings.json` (artifact `quran-audio-husary`). On the phone: Settings → add audio files, select all the files (`001.mp3`…`114.mp3` and `timings.json`).
 
 ## Build the APK
 ```

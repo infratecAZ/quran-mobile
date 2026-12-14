@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../lib/store';
 import { T, Card, ARABIC_FONT } from '../../components/ui';
 import { THEMES } from '../../lib/themes';
-import { installedCount } from '../../lib/audio';
+import * as DocumentPicker from 'expo-document-picker';
+import { installedSurahs, importPicked } from '../../lib/audio';
 
 export default function Settings() {
   const { theme, t, lang, rtl, set, themeId, arabicSize, showMeaning, showTranslit, speed } = useApp();
+  const [installed, setInstalled] = useState(installedSurahs());
+  const [msg, setMsg] = useState('');
+  const pick = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true, type: '*/*' });
+      if (r.canceled) return;
+      const n = importPicked(r.assets.map(a => ({ uri: a.uri, name: a.name })));
+      setInstalled(installedSurahs()); setMsg(`${n} ✓`);
+    } catch (e) { setMsg(String(e)); }
+  };
   const row = { flexDirection: (rtl ? 'row-reverse' : 'row') as 'row' | 'row-reverse', alignItems: 'center' as const, justifyContent: 'space-between' as const };
   const chip = (label: string, on: boolean, onPress: () => void) => (
     <Pressable key={label} onPress={onPress} style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: theme.accent, backgroundColor: on ? theme.accent : 'transparent' }}>
@@ -46,7 +58,9 @@ export default function Settings() {
         {head(t.speed)}
         <View style={{ flexDirection: 'row', gap: 8 }}>{[0.75, 1, 1.25].map(s => chip(`${s}×`, speed === s, () => set({ speed: s })))}</View>
         {head(t.audioPack)}
-        <T rtlAware style={{ color: theme.sub }}>{t.audioInstalled}: {installedCount()} / 6236</T>
+        <T rtlAware style={{ color: theme.sub }}>{t.audioInstalled}: {installed} / 114</T>
+        <Pressable onPress={pick} style={{ alignSelf: rtl ? 'flex-end' : 'flex-start', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 20, backgroundColor: theme.accent }}><T style={{ color: theme.onAccent, fontWeight: '700' }}>{t.importAudio}</T></Pressable>
+        {msg ? <T style={{ color: theme.sub }}>{msg}</T> : null}
         {head(t.about)}
         <T rtlAware style={{ color: theme.sub, fontSize: 12, lineHeight: 18 }}>{t.credits}</T>
       </ScrollView>

@@ -8,7 +8,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useApp } from '../../lib/store';
 import { T, Card, ARABIC_FONT } from '../../components/ui';
 import { QURAN, surahName, Ayah } from '../../lib/quran';
-import { audioFile } from '../../lib/audio';
+import { surahFile, loadTimings } from '../../lib/audio';
 import { AR_NAMES } from '../../data/surahs';
 
 type Item = { s: number; a: number; bism?: boolean };
@@ -19,51 +19,73 @@ export default function Reader() {
   const surah = QURAN[n - 1];
   const { theme, t, lang, rtl, arabicSize, showMeaning, showTranslit, speed, repeat, set, toggleBookmark, isBookmarked } = useApp();
 
-  const playlist = useMemo<Item[]>(() => [...(surah.bismillah ? [{ s: 1, a: 1, bism: true }] : []), ...surah.ayahs.map(x => ({ s: n, a: x.a }))], [n, surah]);
-  const player = useAudioPlayer(null, { updateInterval: 250 });
+  const player = useAudioPlayer(null, { updateInterval: 100 });
   const status = useAudioPlayerStatus(player);
   const [pos, setPos] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [missing, setMissing] = useState(false);
   const list = useRef<FlatList<Ayah>>(null);
-  const live = useRef({ pos: -1, playing: false });
-  live.current = { pos, playing };
+  const loaded = useRef(false);
+  const lastJump = useRef(0);
   useKeepAwake();
+
+  // Segment 0 is the Bismillah (surahs other than 1 and 9); the rest are the ayahs, in order.
+  const playlist = useMemo<Item[]>(() => [...(surah.bismillah ? [{ s: 1, a: 1, bism: true }] : []), ...surah.ayahs.map(x => ({ s: n, a: x.a }))], [n, surah]);
+  const starts = useMemo(() => { const tm = loadTimings(); const v = tm?.[String(n)]; return Array.isArray(v) ? v : null; }, [n, missing]);
+  const endAt = useCallback((i: number) => {
+    if (!starts) return 0;
+    if (i + 1 < starts.length) return starts[i + 1];
+    const e = loadTimings()?.[`${n}_end`]; return typeof e === 'number' ? e : status.duration;
+  }, [starts, n, status.duration]);
 
   useEffect(() => { setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => {}); }, []);
 
-  const playAt = useCallback((i: number) => {
-    const it = playlist[i];
-    if (!it) { setPlaying(false); setPos(-1); return; }
-    const f = audioFile(it.s, it.a);
-    if (!f.exists) { setMissing(true); setPlaying(false); return; }
+  const ensureLoaded = useCallback(() => {
+    if (loaded.current) return true;
+    const f = surahFile(n);
+    if (!f.exists || !starts) { setMissing(true); return false; }
     setMissing(false);
     player.replace(f.uri);
-    player.setPlaybackRate(speed);
-    player.play();
-    try { player.setActiveForLockScreen(true, { title: `${surahName(n, 'ar')} · ${AR_NAMES[n - 1]}`, artist: 'Mahmoud Khalil Al-Husary' }, { showNextTrack: false, showPreviousTrack: false }); } catch {}
-    setPos(i); setPlaying(true);
-    if (!it.bism) {
-      set({ last: { s: n, a: it.a } });
-      list.current?.scrollToIndex({ index: it.a - 1, animated: true, viewPosition: 0.3 });
+    try { player.setActiveForLockScreen(true, { title: `${AR_NAMES[n - 1]} · ${surahName(n, 'az')}`, artist: 'Mahmoud Khalil Al-Husary' }, { showNextTrack: false, showPreviousTrack: false }); } catch {}
+    loaded.current = true; return true;
+  }, [n, player, starts]);
+
+  const playAt = useCallback((i: number) => {
+    if (!ensureLoaded() || !starts) return;
+    const idx = Math.min(playlist.length - 1, Math.max(0, i));
+    lastJump.current = Date.now();
+    player.seekTo(starts[idx]).then(() => { player.setPlaybackRate(speed); player.play(); });
+    setPos(idx); setPlaying(true);
+  }, [ensureLoaded, starts, playlist.length, player, speed]);
+
+  // Follow the playback position: update the highlighted ayah, remember it, and handle ayah repeat.
+  useEffect(() => {
+    if (!starts || !playing) return;
+    const t = status.currentTime;
+    let i = 0; for (let k = 0; k < starts.length; k++) if (starts[k] <= t + 0.05) i = k;
+    if (repeat === 'ayah' && pos >= 0 && Date.now() - lastJump.current > 600 && t >= endAt(pos) - 0.12) { playAt(pos); return; }
+    if (i !== pos && Date.now() - lastJump.current > 400) {
+      setPos(i);
+      const it = playlist[i];
+      if (it && !it.bism) { set({ last: { s: n, a: it.a } }); list.current?.scrollToIndex({ index: it.a - 1, animated: true, viewPosition: 0.3 }); }
     }
-  }, [playlist, player, speed, n, set]);
+  }, [status.currentTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!status.didJustFinish || !live.current.playing) return;
-    const i = live.current.pos;
-    if (repeat === 'ayah') return playAt(i);
-    if (i + 1 < playlist.length) return playAt(i + 1);
-    if (repeat === 'surah') return playAt(0);
-    setPlaying(false); setPos(-1);
+    if (!status.didJustFinish || !playing) return;
+    if (repeat === 'surah') playAt(0); else { setPlaying(false); setPos(-1); }
   }, [status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { try { player.pause(); player.setActiveForLockScreen(false); } catch {} }, [player]);
+  const startAyah = Number(params.a) || 0;
   useEffect(() => { if (params.play === '1') playAt(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startAyah = Number(params.a) || 0;
-  const toggle = () => { if (playing) { player.pause(); setPlaying(false); } else if (pos >= 0) { player.play(); setPlaying(true); } else playAt(startAyah > 0 && surah.bismillah ? startAyah : Math.max(0, startAyah - 1)); };
-  const step = (d: number) => { const base = pos < 0 ? 0 : pos; const i = Math.min(playlist.length - 1, Math.max(0, base + d)); playAt(i); };
+  const toggle = () => {
+    if (playing) { player.pause(); setPlaying(false); }
+    else if (pos >= 0) { if (ensureLoaded()) { player.play(); setPlaying(true); } }
+    else playAt(startAyah > 0 ? startAyah - 1 + (surah.bismillah ? 1 : 0) : 0);
+  };
+  const step = (d: number) => playAt((pos < 0 ? 0 : pos) + d);
   const cycleRepeat = () => set({ repeat: repeat === 'off' ? 'ayah' : repeat === 'ayah' ? 'surah' : 'off' });
   const cycleSpeed = () => set({ speed: speed === 1 ? 1.25 : speed === 1.25 ? 0.75 : 1 });
   useEffect(() => { try { player.setPlaybackRate(speed); } catch {} }, [speed, player]);
